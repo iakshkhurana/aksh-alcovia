@@ -183,43 +183,46 @@ def _reschedules_this_month(student_id: str) -> int:
                if e["result"]["session"]["student_id"] == student_id and e["at"].startswith(month))
 
 
+def _refuse(message: str) -> ToolError:
+    return ToolError("invalid_request", message)
+
+
 def reschedule_session(caller: Caller, args: dict) -> dict:
-    refuse = lambda msg: ToolError("invalid_request", msg)  # noqa: E731
     with store.lock:
         session = resolve_session(caller, args["session_id"])
         try:
-            new_start = store.parse_datetime(args["new_datetime"])
-        except ValueError:
-            raise refuse("new_datetime must be an ISO 8601 date and time, e.g. 2026-12-28T17:30:00+05:30. "
-                         "Confirm the exact day and time with the user first.")
+            new_start = store.parse_datetime(args["new_datetime"]).astimezone(store.TZ)
+        except (ValueError, OverflowError):  # OverflowError: a time at the edge of the calendar
+            raise _refuse("new_datetime must be an ISO 8601 date and time, e.g. 2026-12-28T17:30:00+05:30. "
+                          "Confirm the exact day and time with the user first.")
 
         if session["status"] == "cancelled":
-            raise refuse("This session was cancelled, so it cannot be moved. Offer to escalate to the coach "
-                         "to book a new one.")
+            raise _refuse("This session was cancelled, so it cannot be moved. Offer to escalate to the coach "
+                          "to book a new one.")
         if session["status"] == "completed" or session["start"] < store.NOW:
-            raise refuse("This session is in the past, so it cannot be moved.")
+            raise _refuse("This session is in the past, so it cannot be moved.")
         if session["start"] - store.NOW < policy.RESCHEDULE_NOTICE:
-            raise refuse(f"This session starts at {_fmt(session['start'])}, less than 12 hours from now. "
-                         "Sessions need 12 hours' notice to reschedule (FAQ F017). Offer to escalate to the coach.")
+            raise _refuse(f"This session starts at {_fmt(session['start'])}, less than 12 hours from now. "
+                          "Sessions need 12 hours' notice to reschedule (FAQ F017). Offer to escalate to the coach.")
         if new_start == session["start"]:
-            raise refuse("The new time is the same as the current time.")
+            raise _refuse("The new time is the same as the current time.")
         if new_start < store.NOW:
-            raise refuse("The new time is in the past.")
+            raise _refuse("The new time is in the past.")
         if new_start - store.NOW < policy.RESCHEDULE_NOTICE:
-            raise refuse("The new time must be at least 12 hours from now (FAQ F017).")
+            raise _refuse("The new time must be at least 12 hours from now (FAQ F017).")
         if policy.in_winter_break(new_start):
-            raise refuse("There are no sessions from 30 December to 3 January (FAQ F016). Pick another day.")
+            raise _refuse("There are no sessions from 30 December to 3 January (FAQ F016). Pick another day.")
         if not policy.within_session_hours(new_start):
-            raise refuse("Sessions start between 07:00 and 21:00 IST. Pick a time in that window.")
+            raise _refuse("Sessions start between 07:00 and 21:00 IST. Pick a time in that window.")
         used = _reschedules_this_month(session["student_id"])
         if used >= policy.MAX_RESCHEDULES_PER_MONTH:
-            raise refuse(f"This student has already rescheduled {used} sessions this month, the maximum "
-                         "(FAQ F017). Offer to escalate to the coach.")
+            raise _refuse(f"This student has already rescheduled {used} sessions this month, the maximum "
+                          "(FAQ F017). Offer to escalate to the coach.")
         clash = _clash(session, new_start)
         if clash is not None:
             whose = "the student" if clash["student_id"] == session["student_id"] else "the mentor"
-            raise refuse(f"The new time overlaps another session of {whose} at {_fmt(clash['start'])}. "
-                         "Pick a different time.")
+            raise _refuse(f"The new time overlaps another session of {whose} at {_fmt(clash['start'])}. "
+                          "Pick a different time.")
 
         previous = session["start"]
         session["start"] = new_start

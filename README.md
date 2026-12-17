@@ -18,7 +18,7 @@ curl -X POST localhost:8000/tools/list_students -H 'content-type: application/js
 
 ## Tests
 
-`pytest` runs 535 tests in about 20 seconds and covers every line and branch of `app/`. The files to read first:
+`pytest` runs 538 tests in about 20 seconds and covers every line and branch of `app/`. The files to read first:
 
 - `test_privacy.py` sends every caller to every tool for every student. No response may reach another family or contain a phone number, email or internal note.
 - `test_scenarios.py` plays the brief's questions as conversations, such as a parent of two asking to move Thursday's session.

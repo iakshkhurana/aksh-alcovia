@@ -112,6 +112,9 @@ REFUSALS = [
     ("P014", "parent", "S005", "next tuesday 5pm", "invalid_request", "not a datetime"),
     ("P014", "parent", "S005", "2026-12-28", "invalid_request", "date without a time"),
     ("P014", "parent", "S005", "28/12/2026 17:30", "invalid_request", "day-first format"),
+    ("P014", "parent", "S005", "9999-12-31T23:59:59-12:00", "invalid_request", "beyond the calendar (was a crash)"),
+    ("P014", "parent", "S005", "0001-01-01T00:00:00+14:00", "invalid_request", "before the calendar"),
+    ("P014", "parent", "S005", "2026-12-28T17:30:00+99:00", "invalid_request", "impossible offset"),
 ]
 
 
