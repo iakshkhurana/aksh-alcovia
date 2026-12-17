@@ -234,23 +234,12 @@ def reschedule_session(caller: Caller, args: dict) -> dict:
 
 
 # --- escalate_to_coach and log_feedback ---------------------------------------------
-# Repeating an identical request returns the record already created instead of a
-# second one, so a model that retries does not file the same task twice.
-
-def _already_logged(tool: str, caller: Caller, args: dict) -> dict | None:
-    for e in store.actions(tool):
-        if e["caller_id"] == caller.id and e["role"] == caller.role and e["args"] == args:
-            return e["result"]
-    return None
-
+# Every successful call is logged with its own id, as the brief requires.
 
 def escalate_to_coach(caller: Caller, args: dict) -> dict:
     with store.lock:
         sid = resolve_student(caller, args["student_id"])
         clean = {"student_id": sid, "reason": args["reason"], "summary": args["summary"]}
-        existing = _already_logged("escalate_to_coach", caller, clean)
-        if existing:
-            return existing
         task = {"task_id": store.next_id("escalate_to_coach", "T"), "student_id": sid,
                 "coach_id": store.DB["students"][sid]["coach_id"], "reason": clean["reason"]}
         result = {"task": task}
@@ -262,9 +251,6 @@ def log_feedback(caller: Caller, args: dict) -> dict:
     with store.lock:
         sid = resolve_student(caller, args["student_id"])
         clean = {"student_id": sid, "text": args["text"]}
-        existing = _already_logged("log_feedback", caller, clean)
-        if existing:
-            return existing
         result = {"feedback": {"feedback_id": store.next_id("log_feedback", "FB"), "student_id": sid}}
         store.record_action("log_feedback", caller.id, caller.role, clean, result)
         return result

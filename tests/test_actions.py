@@ -50,12 +50,13 @@ def test_task_ids_are_unique(call):
     assert first["task"]["task_id"] != second["task"]["task_id"]
 
 
-def test_identical_retry_returns_the_same_task_instead_of_a_second_one(call):
+def test_every_successful_escalation_is_logged_even_an_identical_one(call):
+    # The brief: "Each successful call is appended to actions_log.jsonl."
     args = dict(student_id="ST005", reason="scheduling", summary=SUMMARY)
-    first = data(escalate(call, "P004", "parent", **args))
-    again = data(escalate(call, "P004", "parent", **args))
-    assert again == first
-    assert len(store.actions()) == 1
+    first = data(escalate(call, "P004", "parent", **args))["task"]
+    again = data(escalate(call, "P004", "parent", **args))["task"]
+    assert (first["task_id"], again["task_id"]) == ("T-0001", "T-0002")
+    assert len(store.actions()) == 2
 
 
 def test_task_ids_continue_after_restart(call):
@@ -169,7 +170,8 @@ def test_concurrent_escalations_get_unique_ids():
     assert len(store.actions()) == 20
 
 
-def test_identical_feedback_retry_returns_the_same_record(call):
-    first = data(feedback(call, "ST010", "teen", student_id="ST010", text="Too fast."))
-    assert data(feedback(call, "ST010", "teen", student_id="ST010", text="Too fast.")) == first
-    assert len(store.actions()) == 1
+def test_every_successful_feedback_is_logged_even_an_identical_one(call):
+    first = data(feedback(call, "ST010", "teen", student_id="ST010", text="Too fast."))["feedback"]
+    again = data(feedback(call, "ST010", "teen", student_id="ST010", text="Too fast."))["feedback"]
+    assert (first["feedback_id"], again["feedback_id"]) == ("FB-0001", "FB-0002")
+    assert len(store.actions()) == 2

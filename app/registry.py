@@ -165,7 +165,7 @@ _TOOL_LIST = [
         pause the programme, a payment or refund issue, a reschedule the rules refuse), when you cannot
         answer a question, and straight away if anything suggests a student's wellbeing or safety is at risk.
         Write the summary so the coach does not need to ask again: who asked, what happened, what they want.
-        Sending the identical request again returns the same task rather than a second one.
+        Every call creates a new task, so call it once per request and do not repeat it to check it worked.
 
         Errors. {_FORBIDDEN} {_NOT_FOUND_STUDENT} invalid_request: student_id, reason or summary is missing,
         empty or too long; fix it and call again.
@@ -182,7 +182,8 @@ _TOOL_LIST = [
     Tool("log_feedback", _doc(f"""
         Records feedback, praise or a complaint about the programme (sessions, mentors, workshops, the app)
         for the Alcovia team, in the user's own words. Nobody is notified. If the complaint needs action or a
-        reply, also call escalate_to_coach. Sending the identical feedback again returns the same record.
+        reply, also call escalate_to_coach. Every call creates a new record, so call it once per piece of
+        feedback.
 
         Errors. {_FORBIDDEN} {_NOT_FOUND_STUDENT} invalid_request: student_id or text is missing, empty or
         longer than 2000 characters; fix it and call again.
