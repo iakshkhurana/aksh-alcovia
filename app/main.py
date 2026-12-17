@@ -7,7 +7,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 
-from . import registry
+from . import registry, store
 from .errors import ToolError
 
 app = FastAPI(title="Alcovia assistant tool layer")
@@ -24,6 +24,13 @@ def fail(code: str, message: str) -> dict:
 @app.get("/tools")
 def list_tools() -> dict:
     return {"tools": registry.describe()}
+
+
+@app.post("/reset")
+def reset() -> dict:
+    """Restore the original dataset and clear the action log."""
+    store.reset()
+    return ok({"reset": True})
 
 
 @app.post("/tools/{name}")

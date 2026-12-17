@@ -62,10 +62,14 @@ The schema shows the data as stored, with the quirks the service cleans on load.
 - Every response is HTTP 200, and the `ok` field carries success or failure.
 
 **Cleaning on load** (files on disk are never modified)
-- Names are trimmed and title-cased. Student ids are upper-cased.
+- Names have extra spaces removed. A name typed entirely in lower case is title-cased, and any other name is left as written. Student ids are upper-cased.
 - `DD/MM/YYYY` dates are converted to ISO. I read them as day first because `17/12/2026` is only valid that way.
 - Duplicate sessions are dropped. Load fails if two copies of the same id ever differ.
 - For each duplicated FAQ question, only the newest entry is kept.
+- Loading fails with a clear error if links between students, parents and coaches disagree, or a record points at an unknown student.
+
+**State**
+- Changes made by action tools are kept in memory and appended to `actions_log.jsonl`. On startup the log is replayed, so a restart keeps earlier reschedules and task ids never repeat. `POST /reset` reloads the files and empties the log.
 
 **Sessions**
 - Upcoming or past is decided by start time against "now", not by the status field. Cancelled sessions are left out of `upcoming`.
