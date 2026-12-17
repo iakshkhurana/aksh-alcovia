@@ -61,6 +61,9 @@ The schema shows the data as stored, with the quirks the service cleans on load.
 - `needs_clarification`: the request is ambiguous. For example, a parent with two children omits `student_id`.
 - Every response is HTTP 200, and the `ok` field carries success or failure.
 
+**Tool descriptions**
+- `GET /tools` returns `{"tools": [{"name", "description", "input_schema"}]}`, the shape the Anthropic API takes. Each description stands alone, because a model sees no shared preamble: when to call the tool, how to read warnings and notes, and what every error it can return means for the next step. Tests check that each description explains exactly the error codes its tool can return, and that the stated reschedule rules match the code.
+
 **Arguments**
 - Arguments are checked against the same JSON schemas `GET /tools` publishes. An unknown argument is refused and named, so a model that invents one learns at once. `null` counts as omitted.
 
