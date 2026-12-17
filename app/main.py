@@ -8,6 +8,7 @@ from typing import Any
 from fastapi import FastAPI, Request
 
 from . import registry, store
+from .access import identify
 from .errors import ToolError
 
 app = FastAPI(title="Alcovia assistant tool layer")
@@ -51,6 +52,7 @@ async def call_tool(name: str, request: Request) -> dict:
     if tool is None:
         return fail("not_found", f"There is no tool named '{name}'. GET /tools lists the available tools.")
     try:
-        return ok(tool.fn(body, args))
+        caller = identify(body.get("caller_id"), body.get("role"))
+        return ok(tool.fn(caller, args))
     except ToolError as e:
         return fail(e.code, e.message)
