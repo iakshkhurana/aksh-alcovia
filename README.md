@@ -12,6 +12,12 @@ A request passes through the layers top to bottom. The caller is identified befo
 
 The diagram source is [docs/architecture.excalidraw](docs/architecture.excalidraw). Open it at excalidraw.com or with the Excalidraw extension for VS Code.
 
+## Data schema
+
+![Data schema](docs/schema.svg)
+
+The schema shows the data as stored, with the quirks the service cleans on load. Red fields are never returned by any tool. Orange fields are returned to coaches only. The action log is the only file the service writes. The source is [docs/schema.excalidraw](docs/schema.excalidraw).
+
 ## What I found in the data
 
 **People**
