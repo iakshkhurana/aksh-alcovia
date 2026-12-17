@@ -127,7 +127,7 @@ def test_datetime_with_z_is_utc():
     assert store.parse_datetime("2026-12-28T12:00:00Z").utcoffset() == timedelta(0)
 
 
-@pytest.mark.parametrize("bad", ["next tuesday", "28/12/2026 17:30", "", None, 1735387800])
+@pytest.mark.parametrize("bad", ["next tuesday", "28/12/2026 17:30", "2026-12-28", "", None, 1735387800])
 def test_unparseable_datetime_is_rejected(bad):
     with pytest.raises(ValueError):
         store.parse_datetime(bad)

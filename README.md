@@ -92,3 +92,11 @@ The schema shows the data as stored, with the quirks the service cleans on load.
 - Refused if the new time falls between 30 Dec and 3 Jan.
 - Refused if it would be the student's fourth reschedule this month. The data holds no reschedule history, so only reschedules made through this service count.
 - Refused if the new time overlaps another session of the same student or the same mentor.
+- Refused if the new time starts outside 07:00 to 21:00 IST. This rule is my assumption, not in the FAQs: no family should get a 3 AM session.
+- A new time must include a time of day. A bare date is refused rather than read as midnight.
+- The teen, a parent or the coach of the student may reschedule.
+
+**Escalations and feedback**
+- The coach comes from the student's record and cannot be chosen by the caller.
+- `reason` is a short free label with suggested values, not a fixed list, because the brief does not define the values.
+- Sending the identical request twice returns the first task or feedback record instead of filing a duplicate, so a retrying model cannot create two tasks.

@@ -2,9 +2,10 @@
 students it may touch, and builds its output with views.py.
 """
 import re
+from datetime import timedelta
 
-from . import store, views
-from .access import Caller, allowed_students, resolve_student
+from . import policy, store, views
+from .access import Caller, allowed_students, resolve_session, resolve_student
 from .errors import ToolError
 
 
@@ -150,3 +151,117 @@ def search_faqs(caller: Caller, args: dict) -> dict:
                                      "say you are not sure and offer to escalate to the coach.")
     scored.sort(key=lambda x: (x[0], x[1]), reverse=True)
     return {"results": [views.faq(f) for _, _, f in scored[:3]]}
+
+
+# --- reschedule_session -------------------------------------------------------------
+# Order matters: access first, then every check, and only then the change and the log
+# line, all under one lock so two calls cannot both pass a limit.
+
+def _fmt(when) -> str:
+    return when.astimezone(store.TZ).strftime("%a %d %b %Y, %H:%M IST")
+
+
+def _overlaps(a_start, a_minutes, b_start, b_minutes) -> bool:
+    return a_start < b_start + timedelta(minutes=b_minutes) and b_start < a_start + timedelta(minutes=a_minutes)
+
+
+def _clash(session: dict, new_start) -> dict | None:
+    """Another live session of the same student or the same mentor at the new time."""
+    for other in store.DB["sessions"].values():
+        if other is session or other["status"] == "cancelled":
+            continue
+        if other["student_id"] != session["student_id"] and other["mentor_id"] != session["mentor_id"]:
+            continue
+        if _overlaps(new_start, session["duration_min"], other["start"], other["duration_min"]):
+            return other
+    return None
+
+
+def _reschedules_this_month(student_id: str) -> int:
+    month = store.NOW.strftime("%Y-%m")
+    return sum(1 for e in store.actions("reschedule_session")
+               if e["result"]["session"]["student_id"] == student_id and e["at"].startswith(month))
+
+
+def reschedule_session(caller: Caller, args: dict) -> dict:
+    refuse = lambda msg: ToolError("invalid_request", msg)  # noqa: E731
+    with store.lock:
+        session = resolve_session(caller, args["session_id"])
+        try:
+            new_start = store.parse_datetime(args["new_datetime"])
+        except ValueError:
+            raise refuse("new_datetime must be an ISO 8601 date and time, e.g. 2026-12-28T17:30:00+05:30. "
+                         "Confirm the exact day and time with the user first.")
+
+        if session["status"] == "cancelled":
+            raise refuse("This session was cancelled, so it cannot be moved. Offer to escalate to the coach "
+                         "to book a new one.")
+        if session["status"] == "completed" or session["start"] < store.NOW:
+            raise refuse("This session is in the past, so it cannot be moved.")
+        if session["start"] - store.NOW < policy.RESCHEDULE_NOTICE:
+            raise refuse(f"This session starts at {_fmt(session['start'])}, less than 12 hours from now. "
+                         "Sessions need 12 hours' notice to reschedule (FAQ F017). Offer to escalate to the coach.")
+        if new_start == session["start"]:
+            raise refuse("The new time is the same as the current time.")
+        if new_start < store.NOW:
+            raise refuse("The new time is in the past.")
+        if new_start - store.NOW < policy.RESCHEDULE_NOTICE:
+            raise refuse("The new time must be at least 12 hours from now (FAQ F017).")
+        if policy.in_winter_break(new_start):
+            raise refuse("There are no sessions from 30 December to 3 January (FAQ F016). Pick another day.")
+        if not policy.within_session_hours(new_start):
+            raise refuse("Sessions start between 07:00 and 21:00 IST. Pick a time in that window.")
+        used = _reschedules_this_month(session["student_id"])
+        if used >= policy.MAX_RESCHEDULES_PER_MONTH:
+            raise refuse(f"This student has already rescheduled {used} sessions this month, the maximum "
+                         "(FAQ F017). Offer to escalate to the coach.")
+        clash = _clash(session, new_start)
+        if clash is not None:
+            whose = "the student" if clash["student_id"] == session["student_id"] else "the mentor"
+            raise refuse(f"The new time overlaps another session of {whose} at {_fmt(clash['start'])}. "
+                         "Pick a different time.")
+
+        previous = session["start"]
+        session["start"] = new_start
+        out = {"session": views.session(session, caller.role)}
+        store.record_action("reschedule_session", caller.id, caller.role, args,
+                            {"session": views.session(session, "teen"),
+                             "previous_start": previous.astimezone(store.TZ).isoformat()})
+        return out
+
+
+# --- escalate_to_coach and log_feedback ---------------------------------------------
+# Repeating an identical request returns the record already created instead of a
+# second one, so a model that retries does not file the same task twice.
+
+def _already_logged(tool: str, caller: Caller, args: dict) -> dict | None:
+    for e in store.actions(tool):
+        if e["caller_id"] == caller.id and e["role"] == caller.role and e["args"] == args:
+            return e["result"]
+    return None
+
+
+def escalate_to_coach(caller: Caller, args: dict) -> dict:
+    with store.lock:
+        sid = resolve_student(caller, args["student_id"])
+        clean = {"student_id": sid, "reason": args["reason"], "summary": args["summary"]}
+        existing = _already_logged("escalate_to_coach", caller, clean)
+        if existing:
+            return existing
+        task = {"task_id": store.next_id("escalate_to_coach", "T"), "student_id": sid,
+                "coach_id": store.DB["students"][sid]["coach_id"], "reason": clean["reason"]}
+        result = {"task": task}
+        store.record_action("escalate_to_coach", caller.id, caller.role, clean, result)
+        return result
+
+
+def log_feedback(caller: Caller, args: dict) -> dict:
+    with store.lock:
+        sid = resolve_student(caller, args["student_id"])
+        clean = {"student_id": sid, "text": args["text"]}
+        existing = _already_logged("log_feedback", caller, clean)
+        if existing:
+            return existing
+        result = {"feedback": {"feedback_id": store.next_id("log_feedback", "FB"), "student_id": sid}}
+        store.record_action("log_feedback", caller.id, caller.role, clean, result)
+        return result

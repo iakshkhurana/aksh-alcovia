@@ -34,8 +34,8 @@ lock = threading.RLock()
 
 def parse_datetime(value) -> datetime:
     """ISO 8601 datetime. 'Z' and offsets are honoured; no offset means the programme timezone."""
-    if not isinstance(value, str):
-        raise ValueError("datetime must be a string")
+    if not isinstance(value, str) or ":" not in value:
+        raise ValueError("datetime must be a string with a date and a time of day")
     dt = datetime.fromisoformat(value.strip())
     return dt.replace(tzinfo=TZ) if dt.tzinfo is None else dt
 
