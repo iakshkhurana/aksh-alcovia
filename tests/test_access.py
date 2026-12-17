@@ -160,7 +160,8 @@ def probe(monkeypatch):
         calls.append(caller)
         return {"student_id": resolve_student(caller, args.get("student_id"))}
 
-    monkeypatch.setitem(registry.TOOLS, "probe", registry.Tool("probe", "test only", {}, fn))
+    probe_schema = registry.schema({"student_id": registry.STUDENT_ID})
+    monkeypatch.setitem(registry.TOOLS, "probe", registry.Tool("probe", "test only", probe_schema, fn))
     return calls
 
 
@@ -180,12 +181,12 @@ def test_missing_identity_is_refused(client, probe):
     assert probe == []
 
 
-def test_identity_inside_args_is_ignored(client, probe):
+def test_identity_smuggled_into_args_is_refused(client, probe):
     body = {"caller_id": "ST001", "role": "teen",
             "args": {"student_id": "ST002", "caller_id": "C01", "role": "coach"}}
     resp = client.post("/tools/probe", json=body).json()
-    assert resp["error"]["code"] == "forbidden"
-    assert probe == [Caller("ST001", "teen")]
+    assert resp["error"]["code"] == "invalid_request"  # unknown args are rejected outright
+    assert probe == []
 
 
 def test_allowed_call_reaches_the_tool(client, probe):

@@ -53,6 +53,6 @@ async def call_tool(name: str, request: Request) -> dict:
         return fail("not_found", f"There is no tool named '{name}'. GET /tools lists the available tools.")
     try:
         caller = identify(body.get("caller_id"), body.get("role"))
-        return ok(tool.fn(caller, args))
+        return ok(tool.fn(caller, registry.check_args(tool, args)))
     except ToolError as e:
         return fail(e.code, e.message)

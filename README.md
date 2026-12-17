@@ -61,6 +61,12 @@ The schema shows the data as stored, with the quirks the service cleans on load.
 - `needs_clarification`: the request is ambiguous. For example, a parent with two children omits `student_id`.
 - Every response is HTTP 200, and the `ok` field carries success or failure.
 
+**Arguments**
+- Arguments are checked against the same JSON schemas `GET /tools` publishes. An unknown argument is refused and named, so a model that invents one learns at once. `null` counts as omitted.
+
+**FAQ search**
+- Questions are matched word by word, with a short synonym list ("move" finds "reschedule", "holidays" finds "winter break"). An FAQ is returned only when two words match its question, or when more than half of the query's words match it. Otherwise the tool returns `not_found` rather than the nearest guess. At most three results come back, best first.
+
 **Cleaning on load** (files on disk are never modified)
 - Names have extra spaces removed. A name typed entirely in lower case is title-cased, and any other name is left as written. Student ids are upper-cased.
 - `DD/MM/YYYY` dates are converted to ISO. I read them as day first because `17/12/2026` is only valid that way.

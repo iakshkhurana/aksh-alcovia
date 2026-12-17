@@ -15,3 +15,24 @@ def clean_state(tmp_path, monkeypatch):
 @pytest.fixture
 def client():
     return TestClient(app)
+
+
+@pytest.fixture
+def call(client):
+    """call("list_sessions", "ST001", "teen", student_id="ST001") -> parsed JSON response."""
+    def _call(tool, caller_id, role, **args):
+        body = {"caller_id": caller_id, "role": role, "args": args}
+        resp = client.post(f"/tools/{tool}", json=body)
+        assert resp.status_code == 200
+        return resp.json()
+    return _call
+
+
+def data(resp):
+    assert resp["ok"] is True, resp
+    return resp["data"]
+
+
+def error(resp):
+    assert resp["ok"] is False, resp
+    return resp["error"]["code"]
