@@ -31,7 +31,7 @@ def _doc(text: str) -> str:
 
 
 # Shared argument definitions.
-STUDENT_ID = {"type": "string", "examples": ["ST001"],
+STUDENT_ID = {"type": "string", "maxLength": 20, "examples": ["ST001"],
               "description": "The student's id, from list_students. May be omitted when the user has exactly one student."}
 STUDENT_ID_REQUIRED = {**STUDENT_ID, "description": "The student's id, from list_students. Always required for actions."}
 DATE = {"type": "string", "format": "date", "examples": ["2026-12-01"], "description": "A calendar date, YYYY-MM-DD."}
@@ -58,7 +58,7 @@ _TOOL_LIST = [
 
         Errors. {_INVALID} forbidden: the user was not recognised; do not retry.
         """),
-         schema({"name": {"type": "string", "examples": ["Aarav", "Anaya Sethi"],
+         schema({"name": {"type": "string", "maxLength": 100, "examples": ["Aarav", "Anaya Sethi"],
                           "description": "Optional. A student's first name, last name or both; case does not matter."}}),
          tools.list_students),
 
@@ -128,7 +128,7 @@ _TOOL_LIST = [
         Errors. not_found: no FAQ answers this question. Tell the user you are not sure and offer
         escalate_to_coach. invalid_request: the query is empty. forbidden: the user was not recognised.
         """),
-         schema({"query": {"type": "string", "minLength": 1, "examples": ["can I move Thursday's session?"],
+         schema({"query": {"type": "string", "minLength": 1, "maxLength": 500, "examples": ["can I move Thursday's session?"],
                            "description": "The user's question, in their own words."}},
                 required=("query",)),
          tools.search_faqs),
@@ -148,9 +148,9 @@ _TOOL_LIST = [
         request. forbidden: the session belongs to a student this user may not act for; do not retry with
         other ids. not_found: there is no session with that id; call list_sessions.
         """),
-         schema({"session_id": {"type": "string", "examples": ["S005"],
+         schema({"session_id": {"type": "string", "maxLength": 20, "examples": ["S005"],
                                 "description": "The session to move, from list_sessions."},
-                 "new_datetime": {"type": "string", "format": "date-time",
+                 "new_datetime": {"type": "string", "format": "date-time", "maxLength": 40,
                                   "examples": ["2026-12-28T17:30:00+05:30"],
                                   "description": "The new start, ISO 8601 with date, time and offset. "
                                                  "Use +05:30 for India time."}},

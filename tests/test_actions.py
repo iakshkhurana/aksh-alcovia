@@ -167,3 +167,9 @@ def test_concurrent_escalations_get_unique_ids():
         tasks = list(pool.map(lambda a: tools.escalate_to_coach(caller, a)["task"]["task_id"], args))
     assert len(set(tasks)) == 20
     assert len(store.actions()) == 20
+
+
+def test_identical_feedback_retry_returns_the_same_record(call):
+    first = data(feedback(call, "ST010", "teen", student_id="ST010", text="Too fast."))
+    assert data(feedback(call, "ST010", "teen", student_id="ST010", text="Too fast.")) == first
+    assert len(store.actions()) == 1

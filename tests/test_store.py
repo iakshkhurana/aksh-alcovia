@@ -182,3 +182,22 @@ def test_data_files_are_never_modified(client):
     client.post("/reset")
     after = {p.name: p.read_bytes() for p in store.DATA_DIR.glob("*.json")}
     assert before == after
+
+
+@pytest.mark.parametrize("break_link", [
+    lambda raw: raw["students"][0].update(coach_id="C02"),             # student points at the wrong coach
+    lambda raw: raw["students"][0]["parent_ids"].append("P002"),        # student claims an extra parent
+    lambda raw: raw["parents"][1]["student_ids"].append("ST001"),       # parent claims an extra child
+    lambda raw: raw["coaches"][1]["student_ids"].append("ST001"),       # coach claims another coach's student
+], ids=["student-coach", "student-parent", "parent-student", "coach-student"])
+def test_one_sided_links_fail_loading(break_link):
+    raw = store.load_raw()
+    break_link(raw)
+    with pytest.raises(store.DataError):
+        store.build(raw)
+
+
+def test_missing_log_file_means_no_actions():
+    store.LOG.unlink()
+    assert store.actions() == []
+    assert store.next_id("log_feedback", "FB") == "FB-0001"

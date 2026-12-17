@@ -43,3 +43,13 @@ def test_args_that_are_not_an_object_are_invalid_request(client, args):
 def test_tool_error_rejects_codes_outside_the_contract():
     with pytest.raises(ValueError):
         ToolError("server_error", "not a valid code")
+
+
+def test_null_args_count_as_no_args(client):
+    resp = client.post("/tools/list_students", json={"caller_id": "P001", "role": "parent", "args": None}).json()
+    assert resp["ok"] is True
+
+
+def test_missing_args_count_as_no_args(client):
+    resp = client.post("/tools/list_students", json={"caller_id": "P001", "role": "parent"}).json()
+    assert resp["ok"] is True
